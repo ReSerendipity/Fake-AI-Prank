@@ -461,3 +461,7 @@ data/
 - 回退：`embedding.fallbackModelDir` 默认指向 `models/bge-small-zh-v1.5`；主模型缺失/加载失败时自动尝试回退，仍失败则降级为纯关键词+二元组匹配（服务不崩）。
 - 检索后端：`backend: 'ann'`（默认，IVF-PQ 混合候选池）或 `backend: 'exact'`（全量精确，回滚/对照用），也可用 `NOVA_SEMANTIC_BACKEND` 覆盖。
 - 阈值校准（T6，291k 候选池）：334 条 tune 用例 + 180×2 条垃圾抽检联合复校，采用 `matching.threshold=0.62`、`semantic.threshold=0.72 / ceiling=0.76 / floor=0.62`。实测非字面正例最低余弦 chat 0.7569 / agent 0.9169，干净负例最高余弦 chat 0.7187 / agent 0.7092，两类完全分开；命中 254/254 + 80/80，误触发 0。详见 `docs/scale-million-final-report.md`。
+
+## 许可证
+
+本项目采用 [Apache License 2.0](LICENSE)（Copyright 2026 ReSerendipity）开源。

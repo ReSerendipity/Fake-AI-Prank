@@ -191,6 +191,7 @@ node scripts/build-index.js --mode all --workers 5
 
 - 已更新：`README.md`（规模/架构/缓存 v3/增量流程/性能预算/阈值口径）、`data/config.js` 注释。
 - 本报告：`docs/scale-million-final-report.md`。
+- 代码仓库：`https://github.com/ReSerendipity/fake-ai-prank`（公开，Apache-2.0，分支 `main`）。
 - 已删除：`%TEMP%` 下本项目 nova-* / rooms-check-* / persist-smoke-* 临时脚本、日志与测试目录，共 311 个目标中成功删除 309 个；`scripts/_tmp_*.js` 已删除（保留 `scripts/ann-lab/`，`docs/ann-benchmark.md` 引用其做复现）。
 - 清理例外：`%TEMP%\nova-neg-detail.log` 与 `%TEMP%\nova-neg-detail.err.log` 被第 6.9 条的残留 node 进程占用，系统拒绝删除；未用其他方式强删，需重启后清理。
 - 已清理 `.cache/semantic-index.v3` 孤儿文件：旧 gen `shard-mxx34xh6-12532-000000/000001.*`、旧 ANN `ann-{chat,agent}-482d70ad2d79.bin`；保留 v2 与当前 gen 的 12 组分片 + 2 份 ANN + manifest。

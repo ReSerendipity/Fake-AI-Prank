@@ -2,6 +2,7 @@
   "name": "nova-fake-ai-prank",
   "version": "0.1.0",
   "private": true,
+  "license": "Apache-2.0",
   "description": "局域网整蛊用的假 AI：真人后台、固定问答+思维链、假编程 Agent、固定拒绝词。",
   "main": "server/index.js",
   "scripts": {
