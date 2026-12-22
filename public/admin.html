@@ -1,0 +1,161 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0b0e13">
+  <title>Nova 控制台</title>
+  <script>(function(){try{var v=localStorage.getItem('nova.theme');var t=v==='light'||v==='dark'?v:(window.matchMedia&&matchMedia('(prefers-color-scheme: light)').matches?'light':'dark');document.documentElement.dataset.theme=t;}catch(e){}})();</script>
+  <link rel="stylesheet" href="/css/app.css">
+  <link rel="stylesheet" href="/css/admin.css">
+  <link rel="stylesheet" href="/css/theme.css">
+</head>
+<body>
+  <div class="login" id="login">
+    <form class="login-card" id="loginForm">
+      <div class="login-logo">N</div>
+      <h1>Nova 控制台</h1>
+      <p>输入后台密码，开始整蛊。</p>
+      <input type="password" id="password" placeholder="后台密码" autocomplete="current-password">
+      <button type="submit">进入</button>
+      <div class="login-error" id="loginError"></div>
+    </form>
+  </div>
+
+  <div class="admin" id="admin" hidden>
+    <aside class="admin-side">
+      <div class="admin-brand">
+        <div class="brand-logo">N</div>
+        <div>
+          <div class="brand-name">Nova</div>
+          <div class="brand-sub">Control Panel</div>
+        </div>
+      </div>
+
+      <div class="admin-links">
+        <button id="refreshBtn" type="button">刷新</button>
+        <button id="reloadBtn" type="button">重载剧本</button>
+      </div>
+
+      <div class="session-filter" id="filterTabs">
+        <button class="filter-btn active" data-filter="all" type="button">全部</button>
+        <button class="filter-btn" data-filter="chat" type="button">聊天</button>
+        <button class="filter-btn" data-filter="agent" type="button">Agent</button>
+        <button class="filter-btn" data-filter="human" type="button">真人</button>
+      </div>
+
+      <div id="roomsSummary" class="rooms-summary">加载中...</div>
+
+      <div class="session-list" id="sessionList"></div>
+
+      <div class="admin-foot">
+        <span class="dot" id="adminDot"></span>
+        <span id="adminConn">已连接</span>
+      </div>
+    </aside>
+
+    <main class="admin-main">
+      <header class="admin-top">
+        <div id="sessionTitle">未选择会话</div>
+        <div class="admin-top-actions">
+          <button id="copyChatLink" type="button">复制聊天链接</button>
+          <button id="copyAgentLink" type="button">复制 Agent 链接</button>
+          <button id="openVictim" type="button">打开页面</button>
+          <button class="theme-btn" type="button" data-theme-toggle>☀</button>
+        </div>
+      </header>
+
+      <div class="admin-body">
+        <section class="admin-transcript" id="transcript">
+          <div class="admin-empty">左侧选择一个会话，或把链接发给朋友开始。</div>
+        </section>
+
+        <aside class="admin-controls">
+          <div class="control-group">
+            <label for="modeSelect">会话模式</label>
+            <select id="modeSelect">
+              <option value="chat">普通聊天（剧本）</option>
+              <option value="agent">编程 Agent（固定代码）</option>
+              <option value="human">真人躲在后面</option>
+            </select>
+          </div>
+
+          <div class="control-row">
+            <div class="control-group">
+              <label for="rateInput">回答速度（字/秒）</label>
+              <input type="number" id="rateInput" min="5" max="200" value="28">
+            </div>
+            <div class="control-group">
+              <label for="reasoningRateInput">思维链速度</label>
+              <input type="number" id="reasoningRateInput" min="5" max="300" value="70">
+            </div>
+          </div>
+
+          <div class="control-group">
+            <label>打字拟真</label>
+            <label class="pacing-switch" for="pacingEnabled">
+              <input type="checkbox" id="pacingEnabled">
+              <span>启用节奏拟真</span>
+            </label>
+            <div class="pacing-range">
+              <input type="range" id="pacingIntensity" min="0" max="1" step="0.1" value="0.7" aria-label="拟真强度">
+              <span class="pacing-value" id="pacingValue">0.7</span>
+            </div>
+          </div>
+
+          <div class="control-group">
+            <label for="scenarioSelect">注入剧本</label>
+            <select id="scenarioSelect"></select>
+            <button id="injectBtn" type="button">注入并播放</button>
+          </div>
+
+          <div class="control-group">
+            <label>快捷整蛊</label>
+            <button class="primary" id="humanLinkBtn" type="button">真人模式 + 复制链接</button>
+            <button id="agentLinkBtn" type="button">Agent 模式 + 复制链接</button>
+          </div>
+
+          <div class="control-group">
+            <label>危险操作</label>
+            <button class="danger" id="resetBtn" type="button">清空会话</button>
+            <button class="danger" id="deleteBtn" type="button">删除会话</button>
+          </div>
+
+          <div class="admin-lan" id="lanInfo">
+            <b>局域网地址</b>
+            正在获取…
+          </div>
+        </aside>
+
+        <section class="admin-ops">
+          <div class="admin-ops-head">
+            <h2>操作日志</h2>
+            <button id="opsRefreshBtn" type="button">刷新</button>
+          </div>
+          <div id="opsList" class="ops-list"></div>
+        </section>
+      </div>
+
+      <footer class="admin-composer">
+        <div class="reply-hint" id="replyHint" hidden></div>
+        <div class="reply-row">
+          <textarea id="replyInput" rows="2" placeholder="以 Nova 的身份回复…"></textarea>
+          <div class="reply-actions">
+            <label class="delay-label">延迟 <input type="number" id="delayInput" value="700" min="0" max="8000"> ms</label>
+            <button id="sendReply" type="button">发送</button>
+          </div>
+        </div>
+        <details class="reasoning-details">
+          <summary>附带思维链（可选，换行分段）</summary>
+          <textarea id="reasoningInput" rows="3" placeholder="例如：&#10;用户问的是一个事实问题。&#10;先确认信息是否足够。&#10;再给出简洁答案。"></textarea>
+        </details>
+      </footer>
+    </main>
+  </div>
+
+  <script src="/socket.io/socket.io.js"></script>
+  <script src="/js/common.js"></script>
+  <script src="/js/theme.js"></script>
+  <script src="/js/admin.js"></script>
+</body>
+</html>

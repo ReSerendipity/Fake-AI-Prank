@@ -1,0 +1,23 @@
+{
+  "name": "nova-fake-ai-prank",
+  "version": "0.1.0",
+  "private": true,
+  "description": "局域网整蛊用的假 AI：真人后台、固定问答+思维链、假编程 Agent、固定拒绝词。",
+  "main": "server/index.js",
+  "scripts": {
+    "start": "node server/index.js",
+    "dev": "node --watch server/index.js",
+    "smoke": "node scripts/smoke.js",
+    "rooms": "node scripts/rooms-check.js",
+    "tune": "node scripts/tune.js"
+  },
+  "dependencies": {
+    "express": "^4.21.2",
+    "onnxruntime-node": "^1.31.1",
+    "socket.io": "^4.8.1",
+    "socket.io-client": "^4.8.1"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}

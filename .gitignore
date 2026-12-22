@@ -1,0 +1,18 @@
+node_modules/
+npm-debug.log*
+.DS_Store
+Thumbs.db
+*.local
+.cache/
+
+# 本地模型权重（体积大，不入库）
+models/
+
+# 运行时状态与迁移备份
+data/sessions/
+data/*.migrated-*.json
+data/operations.json
+
+# 临时产物
+_dispatch/
+_*.log

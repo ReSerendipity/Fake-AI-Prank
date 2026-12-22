@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0a0a0a">
+  <title>Nova Code</title>
+  <script>(function(){try{var v=localStorage.getItem('nova.theme');var t=v==='light'||v==='dark'?v:(window.matchMedia&&matchMedia('(prefers-color-scheme: light)').matches?'light':'dark');document.documentElement.dataset.theme=t;}catch(e){}})();</script>
+  <link rel="stylesheet" href="/css/app.css">
+  <link rel="stylesheet" href="/css/agent.css">
+  <link rel="stylesheet" href="/css/theme.css">
+</head>
+<body class="agent-body">
+  <div class="agent-shell">
+    <header class="agent-top">
+      <div class="agent-brand">
+        <span class="agent-mark">✻</span>
+        <span class="agent-name">Nova Code</span>
+        <span class="agent-cwd" id="agentMeta">~/project</span>
+      </div>
+      <div class="agent-top-right">
+        <span class="agent-files" id="fileCount" hidden></span>
+        <button class="tts-auto" id="ttsAuto" type="button" aria-pressed="false" hidden>
+          <span class="tts-auto-icon">🔊</span><span class="tts-auto-label">自动朗读</span>
+        </button>
+        <button class="agent-action" id="newAgent" type="button">新任务</button>
+        <a class="agent-action" href="/">聊天</a>
+        <button class="theme-btn" type="button" data-theme-toggle>☀</button>
+      </div>
+    </header>
+
+    <main class="agent-scroll" id="agentLog"></main>
+
+    <div class="agent-dock">
+      <form class="agent-composer" id="agentForm">
+        <span class="prompt-sign">›</span>
+        <textarea id="agentInput" rows="1" placeholder="描述你要构建的东西，例如：写一个待办应用" data-voice-input></textarea>
+        <button class="mic-btn" id="agentMic" type="button" data-voice-btn hidden aria-label="语音输入" title="语音输入">🎤</button>
+        <button class="run-btn" id="agentSend" type="submit" disabled title="运行（Enter）">⏎</button>
+      </form>
+      <div class="agent-hint">
+        <span>Enter 发送 · Shift + Enter 换行</span>
+        <span>Nova Code 1.0</span>
+      </div>
+    </div>
+  </div>
+
+  <script src="/socket.io/socket.io.js"></script>
+  <script src="/js/common.js"></script>
+  <script src="/js/theme.js"></script>
+  <script src="/js/tts.js"></script>
+  <script src="/js/voice.js"></script>
+  <script src="/js/agent.js"></script>
+</body>
+</html>

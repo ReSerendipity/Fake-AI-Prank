@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0b0d12">
+  <title>Nova</title>
+  <script>(function(){try{var v=localStorage.getItem('nova.theme');var t=v==='light'||v==='dark'?v:(window.matchMedia&&matchMedia('(prefers-color-scheme: light)').matches?'light':'dark');document.documentElement.dataset.theme=t;}catch(e){}})();</script>
+  <link rel="stylesheet" href="/css/app.css">
+  <link rel="stylesheet" href="/css/blocks.css">
+  <link rel="stylesheet" href="/css/theme.css">
+</head>
+<body>
+  <div class="app">
+    <aside class="sidebar" id="sidebar">
+      <div class="brand">
+        <div class="brand-logo">N</div>
+        <div>
+          <div class="brand-name">Nova</div>
+          <div class="brand-sub">AI Assistant</div>
+        </div>
+        <button class="icon-btn sidebar-close" id="sidebarClose" aria-label="关闭侧栏">×</button>
+      </div>
+
+      <button class="new-chat" id="newChat"><span>＋</span> 新对话</button>
+      <div class="history" id="history">
+        <div class="history-label">最近对话</div>
+      </div>
+
+      <div class="sidebar-footer">
+        <button class="tts-auto" id="ttsAuto" type="button" aria-pressed="false" hidden>
+          <span class="tts-auto-icon">🔊</span><span class="tts-auto-label">自动朗读</span>
+        </button>
+        <div class="user-chip"><span class="avatar-sm">你</span><span>本地用户</span></div>
+      </div>
+    </aside>
+
+    <main class="main">
+      <header class="topbar">
+        <button class="icon-btn menu-btn" id="menuBtn" aria-label="打开侧栏">☰</button>
+
+        <div class="model-wrap">
+          <button class="model-pill" id="modelPill" type="button">
+            <span id="modelName">Nova 4.0</span><span class="chev">⌄</span>
+          </button>
+          <div class="model-menu" id="modelMenu">
+            <button class="model-option" data-model="Nova 4.0" type="button">Nova 4.0 <small>均衡</small></button>
+            <button class="model-option" data-model="Nova 4.0 Mini" type="button">Nova 4.0 Mini <small>更快</small></button>
+            <button class="model-option" data-model="Nova Reasoner" type="button">Nova Reasoner <small>深度思考</small></button>
+          </div>
+        </div>
+
+        <div class="topbar-right">
+          <button class="theme-btn" type="button" data-theme-toggle>☀</button>
+          <span class="status-dot" id="statusDot"></span>
+          <span id="connText">已连接</span>
+          <span id="onlineCount" class="online-pill">0 人在线</span>
+          <button id="inviteBtn" type="button" class="invite-btn">邀请</button>
+        </div>
+      </header>
+
+      <div class="messages" id="messages"></div>
+
+      <div class="composer-wrap">
+        <form class="composer" id="composer">
+          <textarea id="input" rows="1" placeholder="给 Nova 发消息…" maxlength="2000" data-voice-input></textarea>
+          <button class="mic-btn" id="micBtn" type="button" data-voice-btn hidden aria-label="语音输入" title="语音输入">🎤</button>
+          <button class="send-btn" id="sendBtn" type="submit" disabled aria-label="发送">↑</button>
+        </form>
+        <div class="disclaimer">Nova 可能会犯错，请核查重要信息。</div>
+      </div>
+    </main>
+  </div>
+
+  <template id="emptyTemplate">
+    <div class="empty">
+      <div class="empty-logo">N</div>
+      <h1>有什么可以帮你的？</h1>
+      <p>提问、写代码、改文案，或者随便聊聊。</p>
+      <div class="suggestions">
+        <button class="suggestion" data-prompt="你是谁？" type="button">你是谁？</button>
+        <button class="suggestion" data-prompt="帮我写一个 Python 爬虫" type="button">写个爬虫</button>
+        <button class="suggestion" data-prompt="我最近压力有点大" type="button">聊聊心事</button>
+        <button class="suggestion" data-prompt="讲个笑话" type="button">讲个笑话</button>
+      </div>
+    </div>
+  </template>
+
+  <script src="/socket.io/socket.io.js"></script>
+  <script src="/js/common.js"></script>
+  <script src="/js/theme.js"></script>
+  <script src="/js/tts.js"></script>
+  <script src="/js/voice.js"></script>
+  <script src="/js/chat.js"></script>
+</body>
+</html>
