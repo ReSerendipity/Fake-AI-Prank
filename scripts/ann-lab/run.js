@@ -206,8 +206,11 @@ function merge(args) {
     const partVectors = new Float32Array(buf.buffer, buf.byteOffset, part.count * dim);
     vectors.set(partVectors, offset * dim);
     offset += part.count;
-    texts.push(...JSON.parse(fs.readFileSync(path.join(dir, part.file + '.texts.json'), 'utf8')));
-    ids.push(...JSON.parse(fs.readFileSync(path.join(dir, part.file + '.ids.json'), 'utf8')));
+    // 分块 push：分片文本量可达数十万条，直接展开会触发调用栈溢出
+    const partTexts = JSON.parse(fs.readFileSync(path.join(dir, part.file + '.texts.json'), 'utf8'));
+    const partIds = JSON.parse(fs.readFileSync(path.join(dir, part.file + '.ids.json'), 'utf8'));
+    for (let i = 0; i < partTexts.length; i += 500) texts.push(...partTexts.slice(i, i + 500));
+    for (let i = 0; i < partIds.length; i += 500) ids.push(...partIds.slice(i, i + 500));
   }
   fs.writeFileSync(prefix + '.meta.json', JSON.stringify({ mode: parts[0].mode, dim, count: total }));
   fs.writeFileSync(prefix + '.texts.json', JSON.stringify(texts));

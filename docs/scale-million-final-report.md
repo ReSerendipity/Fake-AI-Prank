@@ -10,15 +10,17 @@
 
 | 目标 | 结果 | 状态 |
 |---|---|---|
-| L1 规模 ≥1,000,000 条索引文本 | **291,353**（chat 274,178 + agent 17,220 条文本，去重后 291,353） | **未达成**，缺口 708,647 条，见第 6 节 |
-| L2 字面命中 ≤5ms | chat p95 2.32ms / max 4.18ms；agent p95 1.18ms / max 1.69ms | 达成 |
-| L2 语义兜底 p95 ≤100ms（含一次编码） | 291k 实测 chat p95 36.18ms、agent p95 30.27ms | 当前规模达成；**1M 未实测**，只能按 √N 外推，见第 6 节 |
-| L2 ANN recall@1 ≥0.99 | chat idRecall 0.9961、decision recall 1.0；agent 均 1.0 | 达成 |
-| L2 冷启动 ≤60s | 2.686s（缓存命中），RSS 932MB | 达成 |
+| L1 规模 ≥1,000,000 条索引文本 | **1,143,472**（chat 1,029,854 + agent 113,618，全量去重后） | **达成**（原基线 291,353，缺口 708,647 已补齐） |
+| L2 字面命中 ≤5ms | 1M 全量词法层 p50 2.49ms / p95 3.65ms | 达成 |
+| L2 语义兜底 @1M p95 ≤100ms（含一次编码） | chat p95 37.0ms（n=600）、agent p95 21.7ms（n=200） | 达成 |
+| L2 ANN recall@1 ≥0.99 | chat idRecall 1.000（600/600）、decision 1.000；agent 均 1.000（200/200） | 达成 |
+| L2 冷启动 ≤60s | 5.3s（缓存命中）；稳态 RSS 约 2.1GB（≤2.5GB） | 达成 |
 | L3 新增 ≤5 万文本 10 分钟内可用且旧索引不中断 | 实测新增 55,182 条耗时 196.17s（约 3.3 分钟），构建期间旧索引继续服务、smoke 通过 | 达成（样本略超 5 万，见 5.2） |
 | L3 不存在「改一行全量重建数小时」路径 | 增量构建只嵌入新增/变更文本；杀进程可断点续跑 | 达成 |
 | 匹配决策语义不变 | `literal || mapped <= bestLexical.score ? lexical : semantic`，常量未改 | 达成 |
-| data-check errors | 0（warnings 57,327，均为过短触发词/包含式抢命中提示） | 达成 |
+| data-check errors | 0（warnings 269,392，均为过短触发词/包含式抢命中提示） | 达成 |
+
+> 上表为 1M 终态（2026-12-22 scale2 扩容后）。第 1~6 节保留 291k 基线的测量细节与历史口径；1M 终态的完整实测见第 9 节。
 
 ## 1. 规模与索引体积
 
@@ -106,7 +108,7 @@ matching: {
   semantic: {
     enabled: true,
     backend: 'ann',
-    threshold: 0.72,     // 余弦准入门槛（0.70 → 0.72）
+    threshold: 0.735,    // 余弦准入门槛（0.70 → 0.72 → 0.735，338k 复校）
     ceiling: 0.76,
     floor: 0.62,
     minChars: 2,
@@ -123,6 +125,8 @@ matching: {
 - 取 `semantic.threshold=0.72` 让两类完全分开；联合网格模拟曾给出理论最优 0.719，但距负例 0.718746 仅 0.0003，安全边际太小，故取 0.72；
 - `matching.threshold=0.62` 与语义映射 `floor=0.62` 对齐，用于挡掉低置信度词法模糊命中（如 `hello world this is a test`、`{% raw %}` 等），同时不影响语义命中；
 - 旧值 `semantic.threshold=0.70` 会让「嗯嗯嗯嗯嗯」「地球到月球的距离」这类垃圾被语义层误触发。
+
+338,573 条（scale2 第 101 批入库后）复扫发现垃圾最近邻余弦升到 0.7239（「地球到月球的距离」「嗯嗯嗯嗯嗯」「替桌子写一份年度总结」），越过 0.72 造成 3 条误触发；故上调为 `semantic.threshold=0.735`（正例侧余量 0.0105、拒绝侧余量 0.0111），此后 M2/M3 复扫保持稳定；`data/config.js` 注释保留了完整历史。
 
 为让边界 tune 正例走字面路径，向 5 个基础场景补了 5 条精确 trigger（chat weather/math-one/joke/insult 各 1，agent express-api 1）。这是数据侧改动，不涉及匹配代码或常量。
 
@@ -195,3 +199,59 @@ node scripts/build-index.js --mode all --workers 5
 - 已删除：`%TEMP%` 下本项目 nova-* / rooms-check-* / persist-smoke-* 临时脚本、日志与测试目录，共 311 个目标中成功删除 309 个；`scripts/_tmp_*.js` 已删除（保留 `scripts/ann-lab/`，`docs/ann-benchmark.md` 引用其做复现）。
 - 清理例外：`%TEMP%\nova-neg-detail.log` 与 `%TEMP%\nova-neg-detail.err.log` 被第 6.9 条的残留 node 进程占用，系统拒绝删除；未用其他方式强删，需重启后清理。
 - 已清理 `.cache/semantic-index.v3` 孤儿文件：旧 gen `shard-mxx34xh6-12532-000000/000001.*`、旧 ANN `ann-{chat,agent}-482d70ad2d79.bin`；保留 v2 与当前 gen 的 12 组分片 + 2 份 ANN + manifest。
+- scale2 扩容轮（第 9 节）清理：`%TEMP%` 下 nova-* 中间脚本/日志/临时目录共 248 个目标已删（保留 `nova-backup-pre-*` 回滚备份与 `nova-config-backup-338k.js`、`nova-script-backup-114`）；`.cache/semantic-index.v3` 旧 gen `mxx72ots-17128` 孤儿 36 个文件（289.2MB）已删。例外：`nova-neg-detail.log/.err.log`、`nova-server-final.log/.err.log` 仍被历史残留 node 诊断进程（PID 24864/36008/11444 等）占用，系统拒绝删除，留待重启后清理。
+
+## 9. 1M 终态实测（scale2 扩容，2026-12-22）
+
+按 `docs/scale-to-1m-plan.md` 执行：索引文本从 291,353 扩到 **1,143,472** 条。批次台账
+（101 全量重建 + 102~116、201~203 共 18 批）见 `docs/scale2-batches.md`；每批均按
+「生成 → data-batch-check → 备份 manifest/ANN → build-index --workers 8 → admin:reload →
+tune/self-hit/false-trigger」SOP 执行。
+
+### 9.1 规模与体积
+
+| 项 | 数值 |
+|---|---|
+| 索引文本总数 | 1,143,472（chat 1,029,854 + agent 113,618） |
+| agent 占比 | 9.94%（计划区间 8%~10%，批 203 补齐） |
+| 数据体检 | errors=0、warnings=269,392；chat 151,320 剧本 / 1,029,892 文本，agent 16,182 / 113,625；合计 167,502 剧本 / 1,143,517 文本（去重后入索引 1,143,472） |
+| 缓存 generation | `mxy4bq8w-28136`，entrySetHash `1a1d0c92b5944ebd1619` |
+| 分片 | 153 个 int8 分片（chat 128 + agent 25） |
+| 磁盘占用 | 当前 gen 989.6MB（含 ann-chat 71.46MB + ann-agent 8.21MB + manifest） |
+
+### 9.2 性能（p50 / p95 / max，含一次编码）
+
+| 路径 | n | p50 | p95 | max |
+|---|---:|---:|---:|---:|
+| 字面命中（词法层，全量 1,143,472） | 220 查询 | 2.49ms | 3.65ms | —（scoreMs max 7.88ms） |
+| 语义兜底（端到端，chat） | 600 | 31.6ms | 37.0ms | 65.9ms |
+| 语义兜底（端到端，agent） | 200 | 17.5ms | 21.7ms | 24.9ms |
+| 冷启动（缓存命中） | — | 5.3s | | |
+
+召回：chat/agent idRecall 与 decisionRecall 全部 1.000（无 miss）。
+
+### 9.3 门禁（全绿）
+
+tune PASS；self-hit both 100%；false-trigger chat 180/agent 180 误触发 0；smoke 全部通过
+（56.6s）；rooms 24 checks 0 failed；oplog 46 checks 0 failed；data-check errors=0（台账 M5/M5b）。
+
+### 9.4 ANN 参数复测（M3，1.11M；结论沿用到终态）
+
+五组（baseline / probeRows=286000 / probeRows=72000 / nprobe=64 / globalR=2048）在
+600+200 抽样上 idRecall、decisionRecall 均为 1.000；chat p95 26.2~58.0ms、agent
+19.5~29.8ms。结论：维持 auto 参数（终态 nlist≈756、probeRows≈14.5 万行）。
+
+### 9.5 增量构建与脚本修复
+
+单批约 47,221 条 fresh（chat）构建 366~410s、约 32,135 条（agent）189~198s；ANN 全程
+appended=true，未重训码本；构建期间旧索引继续服务。本阶段修复了生成器/检查脚本在大数组
+展开时的 `Maximum call stack size exceeded`（改分块 push，CHUNK=500），涉及
+`scripts/gen-batch.js`、`scripts/gen-agent-batch.js`、`scripts/data-batch-check.js`、
+`scripts/ann-lab/run.js`。
+
+### 9.6 偏差（详见台账第 6 节）
+
+- 常驻内存：冷启动/重启稳态 RSS ≤2.5GB 达标；同一长跑进程连续多次 `admin:reload` 会把
+  RSS 单调推到 4.2GB（rebuild 全量 loadShards ~890MB 向量缓冲待 GC 回收滞后）。收尾已重启
+  生产服务至稳态（约 2.1GB），后续批量变更建议 build-index 后重启，避免高频 reload。
+- agent 占比曾只有 7.3%（1,111,337 时点），经批 203 补到 9.94%，落入计划区间。

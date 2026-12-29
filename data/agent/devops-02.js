@@ -2021,7 +2021,7 @@ export async function withRetry<T>(
 }
 `]]],
   // ---------------- 缓存策略 ----------------
-  ['ops-cache-redis-eviction', 'Redis 淘汰策略', ['redis 淘汰策略', 'maxmemory-policy', '内存满了 redis', 'lru lfu', '键过期策略'],
+  ['ops-cache-redis-eviction', 'Redis 淘汰策略', ['redis 淘汰策略', 'redis maxmemory-policy', '内存满了 redis', 'lru lfu', '键过期策略'],
     ['redis 内存满了会怎样', 'maxmemory-policy 选哪个', 'allkeys-lru 和 volatile-lru', '过期键什么时候删', 'redis 内存占用怎么控制'],
     ['不设 maxmemory 的 Redis 会拖垮整机。', '策略决定超限时丢哪些键。', '过期删除是惰性与定期结合的。'],
     '设置 maxmemory 与 maxmemory-policy。缓存场景常用 allkeys-lru，需要保留部分键用 volatile-lru（但要保证这些键都设了 TTL）。Redis 4.0+ 的 LFU 在访问分布不均时更优。键过期采用惰性删除加周期性采样，所以内存回收有延迟，要给足余量。',

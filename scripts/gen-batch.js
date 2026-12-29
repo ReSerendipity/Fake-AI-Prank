@@ -182,18 +182,63 @@ const SKETCHES = [
   (s, t) => `${s}${t}先学理论还是直接动手`,
   (s, t) => `${s}${t}每天投入多少时间合理`,
   (s, t) => `${s}${t}跟谁学比较靠谱`,
+  // scale2 新增句式骨架（第 22~69 条）：与既有 21 套无重叠，供新批次独占使用。
+  (s, t) => `${s}${t}开始前要准备什么`,
+  (s, t) => `想搞懂${s}${t}，先看什么`,
+  (s, t) => `${s}${t}卡住了怎么破局`,
+  (s, t) => `${s}${t}有哪些常见坑要绕开`,
+  (s, t) => `${s}${t}三个月能到什么水平`,
+  (s, t) => `${s}${t}怎么制定可执行的安排`,
+  (s, t) => `${s}${t}和别的比难点在哪`,
+  (s, t) => `${s}${t}求一份入门清单`,
+  (s, t) => `${s}${t}怎么边做边纠错`,
+  (s, t) => `${s}${t}有哪些关键指标要看`,
+  (s, t) => `${s}${t}时间紧怎么抓重点`,
+  (s, t) => `${s}${t}做一遍够不够`,
+  (s, t) => `${s}${t}能不能靠自学搞定`,
+  (s, t) => `${s}${t}报班值不值`,
+  (s, t) => `${s}${t}有哪些免费资源`,
+  (s, t) => `${s}${t}老手都怎么复盘`,
+  (s, t) => `${s}${t}怎么找到真实项目练手`,
+  (s, t) => `${s}${t}遇到瓶颈期怎么办`,
+  (s, t) => `${s}${t}怎么把大目标拆小`,
+  (s, t) => `${s}${t}每天练什么最划算`,
+  (s, t) => `${s}${t}如何避免三分钟热度`,
+  (s, t) => `${s}${t}需要准备哪些工具材料`,
+  (s, t) => `${s}${t}预算有限怎么起步`,
+  (s, t) => `${s}${t}第一次尝试要注意什么`,
+  (s, t) => `${s}${t}有哪些必须避开的大坑`,
+  (s, t) => `${s}${t}怎么判断教程靠不靠谱`,
+  (s, t) => `${s}${t}多久能看到第一份成果`,
+  (s, t) => `${s}${t}怎么和日常工作结合`,
+  (s, t) => `${s}${t}碎片时间能做什么`,
+  (s, t) => `${s}${t}想放弃的时候怎么撑过去`,
+  (s, t) => `${s}${t}从零开始的路线图`,
+  (s, t) => `${s}${t}实操中容易忽略的细节`,
+  (s, t) => `${s}${t}怎么验收自己学没学会`,
+  (s, t) => `${s}${t}有哪些进阶方向`,
+  (s, t) => `${s}${t}怎么做出自己的作品`,
+  (s, t) => `${s}${t}初学者最常犯的错误`,
+  (s, t) => `${s}${t}要不要请人带`,
+  (s, t) => `${s}${t}怎么安排练习节奏`,
+  (s, t) => `${s}${t}学到什么程度算入门`,
+  (s, t) => `${s}${t}怎么在忙的时候坚持`,
+  (s, t) => `${s}${t}有哪些小众但实用的技巧`,
+  (s, t) => `${s}${t}怎么把经验沉淀下来`,
+  (s, t) => `${s}${t}适合从哪个切入点开始`,
+  (s, t) => `${s}${t}怎么解决看不到反馈的问题`,
+  (s, t) => `${s}${t}做对了会有什么变化`,
+  (s, t) => `${s}${t}求一条稳妥的上手路径`,
+  (s, t) => `${s}${t}怎么避免越学越乱`,
+  (s, t) => `${s}${t}最值得投入的一件事是什么`,
+  (s, t) => `${s}${t}有没有可照抄的流程`,
+  (s, t) => `${s}${t}怎么把复杂问题讲简单`,
+  (s, t) => `${s}${t}最后悔没早知道的事`,
 ];
 
-/** 批次与骨架的对应关系：每批独占三套，保证跨批 trigger 不重复。 */
-const PARTS = [
-  [0, 1, 2],
-  [3, 4, 5],
-  [6, 7, 8],
-  [9, 10, 11],
-  [12, 13, 14],
-  [15, 16, 17],
-  [18, 19, 20],
-];
+/** 批次与骨架的对应关系：每批独占三套，保证跨批 trigger 不重复。
+ *  scale2 扩到 69 套骨架 = 23 个批次包（原 7 包语义不变，新批用第 8~23 包）。 */
+const PARTS = Array.from({ length: Math.floor(SKETCHES.length / 3) }, (_, p) => [p * 3, p * 3 + 1, p * 3 + 2]);
 
 /** 示例问法模板：把触发短语原样包进去，保证自命中抽样能命中自己。 */
 const EXAMPLE_TEMPLATES = [
@@ -216,11 +261,18 @@ function textsOf(entry) {
   return [].concat((entry && entry.triggers) || [], (entry && entry.examples) || []);
 }
 
+// 分块 push：语料增大后单次数组可能很大，直接展开会触发
+// RangeError: Maximum call stack size exceeded（2026-12-22 第 114 批实测）。
+function pushChunks(out, list) {
+  const CHUNK = 500;
+  for (let i = 0; i < list.length; i += CHUNK) out.push(...list.slice(i, i + CHUNK));
+}
+
 function existingEntries() {
   const out = [];
   for (const file of ['chat.js', 'agent.js']) {
     delete require.cache[require.resolve(path.join(ROOT, 'data', file))];
-    out.push(...require(path.join(ROOT, 'data', file)));
+    pushChunks(out, require(path.join(ROOT, 'data', file)));
   }
   const dir = path.join(ROOT, 'data', 'chat');
   let files = [];
@@ -233,7 +285,7 @@ function existingEntries() {
     const full = path.join(dir, file);
     delete require.cache[require.resolve(full)];
     const list = require(full);
-    if (Array.isArray(list)) out.push(...list);
+    if (Array.isArray(list)) pushChunks(out, list);
   }
   return out;
 }

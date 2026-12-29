@@ -1478,7 +1478,7 @@ brotli_min_length 512;
 brotli_types text/plain text/css application/json application/javascript image/svg+xml;
 `]]],
 
-  ['ops-nginx-cache-header', '缓存响应头', ['缓存响应头', 'cache-control', '静态资源缓存', 'no-cache 设置', '静态缓存头'],
+  ['ops-nginx-cache-header', '缓存响应头', ['缓存响应头', 'nginx cache-control 配置', '静态资源缓存', 'no-cache 设置', '静态缓存头'],
     ['怎么让浏览器缓存静态资源', 'cache-control 怎么写', '改了文件用户看不到更新', '接口要不要缓存', '强缓存和协商缓存'],
     ['带 hash 的资源可以长缓存加 immutable。', 'HTML 入口文件不能长缓存，否则发版看不到。', '接口按业务决定，通常 no-store 或短缓存加校验。'],
     '给 /assets/ 这类带内容 hash 的文件设 Cache-Control: public, max-age=31536000, immutable。index.html 用 no-cache 或短 max-age，保证发版后能拿到新入口。API 返回按需设置，含用户数据的一律 no-store，避免串号。',

@@ -4,7 +4,7 @@
 
 唯一的真实模型是本地跑的一个 98MB 中文句向量模型（`bge-base-zh-v1.5`，768 维，int8 量化），它不生成任何文字，只负责判断「朋友这句话最像哪条剧本」。模型在你自己电脑上离线运行，断网也能用。
 
-当前语料去重后共 **291,353 条索引文本**（chat 40,728 个剧本 / 274,178 条文本，agent 2,070 个剧本 / 17,220 条文本），单次语义兜底端到端 p95 约 36ms，冷启动约 2.7s。
+当前语料去重后共 **1,143,472 条索引文本**（chat 151,320 个剧本 / 1,029,892 条文本，agent 16,182 个剧本 / 113,625 条文本），单次语义兜底端到端 p95 chat 37.0ms / agent 21.7ms，冷启动约 5.3s。
 
 > 只用于朋友之间、双方知情同意的玩笑。不要用来冒充真人实施诈骗、诱导转账或获取敏感信息。
 
@@ -30,14 +30,15 @@
 
 匹配决策红线（不可改）：`literal || mapped <= bestLexical.score ? lexical : semantic`；`LITERAL_HIT=0.72`、`SEMANTIC_CEILING_SCORE=0.92` 是常量；同分随机池参数 `margin=0.05 / maxCandidates=3` 固定。
 
-性能（291,353 条索引文本，CPU 单机，含一次编码）：
+性能（1,143,472 条索引文本，CPU 单机，2026-12-22 实测，语义路径含一次编码）：
 
-| 路径 | chat p50 / p95 | agent p50 / p95 |
+| 路径 | 规模 | p50 / p95 |
 |---|---|---|
-| 字面命中 | 0.15 / 2.32 ms | 0.19 / 1.18 ms |
-| 语义兜底 | 29.63 / 36.18 ms | 22.81 / 30.27 ms |
+| 字面命中（词法层） | 全量 1,143,472 条 | 2.49 / 3.65 ms |
+| 语义兜底（端到端，chat） | 抽样 600 条 | 31.6 / 37.0 ms |
+| 语义兜底（端到端，agent） | 抽样 200 条 | 17.5 / 21.7 ms |
 
-冷启动（缓存命中）约 2.7s、常驻 RSS 约 932MB。100 万条目标下搜索探测量按 √N 增长（`probeRows` 约 13.6 万行），必须按 `docs/ann-benchmark.md` 重新扫参实测，不能直接线性外推。
+冷启动（缓存命中）约 5.3s；稳态常驻 RSS 约 2.1GB（长跑进程连续多次 reload 后旧向量缓冲回收滞后、RSS 会单调膨胀，建议批量变更后重启，详见 `docs/scale2-batches.md` 第 6 节）。搜索探测量按 √N 自动推导（1,143,472 条时 `nlist≈756`、`probeRows≈14.5 万行`）；1.11M 时已对 baseline / probeRows×2÷2 / nprobe=64 / globalR=2048 五组参数复测，idRecall 与 decisionRecall 全部为 1.000，维持 auto 参数。
 
 阈值在 `data/config.js`（两个 threshold 含义不同）：
 
@@ -49,7 +50,7 @@ matching: {
   semantic: {
     enabled: true,
     backend: 'ann',
-    threshold: 0.72,     // 余弦准入门槛（不是最终分数门槛）
+    threshold: 0.735,    // 余弦准入门槛（不是最终分数门槛；291k→338k 复校由 0.72 上调）
     ceiling: 0.76,       // 余弦达到这个值即满分语义命中
     floor: 0.62,         // 语义命中映射后的最低分
     minChars: 2,         // 太短的输入不走向量
@@ -59,7 +60,7 @@ matching: {
 }
 ```
 
-- `semantic.threshold=0.72` 是 T6 复校值：非字面正例最低余弦 chat 0.7569 / agent 0.9169，干净负例最高余弦 chat 0.7187 / agent 0.7092，两类完全分开。
+- `semantic.threshold=0.735` 是 338,573 条规模复校值：291k 首校取 0.72（当时非字面正例最低余弦 chat 0.7569 / agent 0.9169，干净负例最高 chat 0.7187 / agent 0.7092）；338k 时垃圾最近邻余弦升到 0.7239 越过 0.72 造成 3 条误触发，故上调 0.735（正例侧余量 0.0105、拒绝侧余量 0.0111）。
 - 想更严格就调高 `semantic.threshold`；想更宽松就调低（放宽会明显增加垃圾提问误触发的概率）。改完重启生效。
 - 朋友问得「怪」但意思对（「今天风大不大」→ 天气）能命中，问得完全不相关（「珠穆朗玛峰多高」）仍然走拒绝词。
 - 想完全关掉语义层，把 `enabled` 设为 `false`，降级成纯关键词 + 二元组匹配，其它功能不受影响；也可用 `backend: 'exact'` 回滚到全量精确比较。
@@ -113,7 +114,7 @@ Windows 也可以直接双击 `start.bat`。
 ### 模式 2：固定聊天剧本
 
 1. 后台把会话模式设为 **普通聊天（剧本）**。
-2. 朋友问「你是谁」「今天天气怎么样」「我失恋了」之类，会自动匹配剧本；内置 **40,728 个**聊天剧本（274,178 条触发词/示例文本），覆盖网络梗、校园、职场、生活、美食健康、游戏、数码、情感、文娱、旅行运动、理财法律、笑话、知识、节日宠物等方向。
+2. 朋友问「你是谁」「今天天气怎么样」「我失恋了」之类，会自动匹配剧本；内置 **151,320 个**聊天剧本（1,029,892 条触发词/示例文本），覆盖网络梗、校园、职场、生活、美食健康、游戏、数码、情感、文娱、旅行运动、理财法律、笑话、知识、节日宠物等方向。
 3. 匹配不到就输出固定拒绝词。
 4. 后台右侧可以实时调整「回答速度」和「思维链速度」，单位是字/秒（近似 token 速率）。
 5. 也可以在后台直接「注入并播放」某条剧本，用来测试。
@@ -126,7 +127,7 @@ Windows 也可以直接双击 `start.bat`。
 4. 生成的代码以文件卡片的形式直接出现在对话里，带文件名、语言标记和「复制 / 下载」。
 5. 后台同样可以调整输出速度、注入剧本。
 
-目前内置 **2,070 个** Agent 剧本（17,220 条触发词/示例文本），覆盖前端网页、后端接口、脚本工具、数据分析、小游戏/H5、文档设计、运维移动端、杂项任务八个方向（详见 `data/agent/` 下的分类模块）。
+目前内置 **16,182 个** Agent 剧本（113,625 条触发词/示例文本），覆盖前端网页、后端接口、脚本工具、数据分析、小游戏/H5、文档设计、运维移动端、杂项任务八个方向（详见 `data/agent/` 下的分类模块）。
 
 ### 模式 4：固定拒绝词
 
@@ -271,7 +272,7 @@ module.exports = [
 node scripts/build-index.js --mode all --workers 5   # 支持断点续跑：杀进程后重跑会从 pending 临时文件继续
 ```
 
-当前 291k 条规模下，新增 55,182 条文本的增量构建实测约 196s（其中 ANN 追加 16.5s），不存在「改一行数据全量重建数小时」的路径。完整命令与参数说明见 `scripts/build-index.js` 头部注释。
+当前 1,143,472 条规模下，单批新增约 47,221 条文本的增量构建实测约 6~7 分钟（以 embedding 为主，ANN 仅追加不重训码本），不存在「改一行数据全量重建数小时」的路径。完整命令与参数说明见 `scripts/build-index.js` 头部注释。
 
 ### Agent 剧本
 
@@ -334,7 +335,7 @@ matching: {
   semantic: {
     enabled: true,
     backend: 'ann',   // ann=IVF-PQ 混合池；exact=全量精确（回滚）
-    threshold: 0.72,  // 余弦准入门槛（T6 复校）
+    threshold: 0.735, // 余弦准入门槛（T6 首校 0.72，338k 复校上调）
     ceiling: 0.76,
     floor: 0.62,
     minChars: 2,
@@ -436,7 +437,7 @@ data/
 - 语义层是「句向量相似度」，不是真正的意图理解。问法特别绕、或者剧本本身没覆盖的话题，仍然会落到拒绝词——这通常说明该加剧本了，不是模型不行。
 - 向量模型只认它见过的东西：中文很稳，夹太多英文缩写或网络黑话会掉分。
 - 免安装分词器是自己实现的 BERT WordPiece，够用但没做全角/异体字归一化。
-- 首次启动/改动数据后会重建语义索引，缓存为 `.cache/semantic-index.v3`：`manifest.json` + 每 10 万条一个 int8 分片 + 每模式一份 IVF-PQ ANN 二进制。manifest 命中且模型/`entrySetHash` 一致时直接加载（冷启动约 2.7s）；数据变化走增量构建，构建期间旧索引继续服务，完成后原子切换。删掉 `.cache/` 会触发全量重建（embedding 吞吐随 `NOVA_BUILD_THREADS`/worker 数变化，T5 用 5 个 embed worker 处理 55,182 条新文本耗时 196s，可据此估算）。旧版 `.cache/semantic-index.v2` 保留作为回滚路径。
+- 首次启动/改动数据后会重建语义索引，缓存为 `.cache/semantic-index.v3`：`manifest.json` + int8 分片（当前 1,143,472 条共 153 片）+ 每模式一份 IVF-PQ ANN 二进制。manifest 命中且模型/`entrySetHash` 一致时直接加载（冷启动约 5.3s）；数据变化走增量构建，构建期间旧索引继续服务，完成后原子切换。删掉 `.cache/` 会触发全量重建（embedding 吞吐随 worker 数变化，8 个 embed worker 处理约 47,221 条新文本耗时 6~7 分钟，可据此估算）。旧版 `.cache/semantic-index.v2` 与扩容前的 v3 备份保留在临时目录作为回滚路径。
 - 局域网 HTTP 下浏览器可能不提供 `crypto.randomUUID`，代码里有降级方案。
 - 后台页面在窄屏（<900px）会隐藏右侧控制栏，回复框仍然可用。
 - 「token 速率」实际按字符数近似，不是真实 tokenizer。
@@ -450,17 +451,17 @@ data/
 
 ## 后续可以加
 
-- 向量检索已完成 IVF-PQ + 混合候选池落地：`m=64/ksub=64`、`nlist/probeRows` 按 √N 推导、`globalR=1024/clusterC=32`、`topK=64`；291k 规模下端到端语义 p95 ≤ 36ms，生产 recall 达标（见 `docs/scale-million-final-report.md`）。若继续扩到百万级，应先用真实语料重新扫参并复测延迟，不要直接沿用当前参数。
+- 向量检索已完成 IVF-PQ + 混合候选池落地并扩容到 1,143,472 条：`m=64/ksub=64`、`nlist/probeRows` 按 √N 自动推导、`globalR=1024/clusterC=32`、`topK=64`；终态复测 idRecall/decisionRecall 均为 1.000，端到端语义 p95 chat 37.0ms / agent 21.7ms（见 `docs/scale-million-final-report.md` 与 `docs/scale2-batches.md`）。
 - 语音输入、更逼真的打字节奏（TTS 已有朗读按钮）。
 
 ## 语义模型与切换
 
-当前默认模型：`bge-base-zh-v1.5`（Xenova int8 ONNX，768 维，约 98MB），向量条数 **291,353**（chat+agent 触发词/示例去重后；chat 274,178 + agent 17,220 条文本，索引去重后 291,353）。缓存为 `.cache/semantic-index.v3`：`manifest.json`（generation、entrySetHash、分片清单）+ int8 量化向量分片（每维 1 字节，cosine 误差 ~1e-3）+ 每模式 IVF-PQ ANN 二进制，实测约占 252MB 磁盘。
+当前默认模型：`bge-base-zh-v1.5`（Xenova int8 ONNX，768 维，约 98MB），向量条数 **1,143,472**（chat+agent 触发词/示例去重后；chat 1,029,854 + agent 113,618 条文本）。缓存为 `.cache/semantic-index.v3`：`manifest.json`（generation、entrySetHash、分片清单）+ 153 个 int8 量化向量分片（每维 1 字节，cosine 误差 ~1e-3）+ 每模式 IVF-PQ ANN 二进制，实测约占 990MB 磁盘。
 
 - 切换模型：修改 `data/config.js` 的 `embedding.modelDir`，或启动时设置环境变量 `NOVA_EMBED_MODEL_DIR`（优先级更高）。模型或 `entrySetHash` 变化会触发重建/增量构建。
 - 回退：`embedding.fallbackModelDir` 默认指向 `models/bge-small-zh-v1.5`；主模型缺失/加载失败时自动尝试回退，仍失败则降级为纯关键词+二元组匹配（服务不崩）。
 - 检索后端：`backend: 'ann'`（默认，IVF-PQ 混合候选池）或 `backend: 'exact'`（全量精确，回滚/对照用），也可用 `NOVA_SEMANTIC_BACKEND` 覆盖。
-- 阈值校准（T6，291k 候选池）：334 条 tune 用例 + 180×2 条垃圾抽检联合复校，采用 `matching.threshold=0.62`、`semantic.threshold=0.72 / ceiling=0.76 / floor=0.62`。实测非字面正例最低余弦 chat 0.7569 / agent 0.9169，干净负例最高余弦 chat 0.7187 / agent 0.7092，两类完全分开；命中 254/254 + 80/80，误触发 0。详见 `docs/scale-million-final-report.md`。
+- 阈值校准：291k 首校（T6）取 `semantic.threshold=0.72`；338,573 条（第 101 批入库后）复扫发现垃圾最近邻余弦升到 0.7239 越过门槛造成 3 条误触发，遂上调为 **0.735**（正例侧留 0.0105、拒绝侧留 0.0111），此后 M2/M3 复扫保持；`matching.threshold=0.62`、`ceiling=0.76`、`floor=0.62`。命中 254/254 + 80/80，误触发 0。详见 `docs/scale-million-final-report.md`。
 
 ## 许可证
 

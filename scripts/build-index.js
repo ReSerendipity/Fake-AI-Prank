@@ -121,8 +121,13 @@ async function runWorker(args) {
   const entries = semantic._internal.collectEntries(scenarios);
   const tag = modelTagOf();
   const manifest = semantic._internal.readManifest();
+  // 全量重建（父进程用 NOVA_BUILD_FULL=1 告知）：worker 必须忽略既有 key，
+  // 否则父子两侧的 fresh 切片不同，pending digest 对不上，提交会全部落空。
   let existing = new Set();
-  if (manifest && manifest.model === tag) existing = semantic._internal.loadExistingKeys(manifest);
+  // 注意：env 是字符串，必须显式比较 '1'，否则 '0' 也是 truthy 会误判成全量。
+  if (process.env.NOVA_BUILD_FULL !== '1' && manifest && manifest.model === tag) {
+    existing = semantic._internal.loadExistingKeys(manifest);
+  }
   const fresh = entries.filter((entry) => !existing.has(semantic._internal.keyOf(entry)));
   const [start, end] = sliceRange(fresh.length, args.slices, args.slice);
   const sliceEntries = fresh.slice(start, end);
@@ -189,6 +194,7 @@ async function build(args) {
   let gen;
   let shardRecords;
   let stale = 0;
+  let fullRebuild = false;
   if (manifest && manifest.model === tag) {
     existing = semantic._internal.loadExistingKeys(manifest);
     const current = new Set(entries.map((entry) => semantic._internal.keyOf(entry)));
@@ -207,10 +213,12 @@ async function build(args) {
     entries = semantic._internal.collectEntries(scenarios);
     setHash = semantic._internal.entrySetHash(entries, tag);
     existing = new Set();
+    fullRebuild = true;
     gen = Date.now().toString(36) + '-' + process.pid;
     shardRecords = [];
   } else if (stale > 0) {
     console.error('[build] 检测到 ' + stale + ' 条已删除条目，走全量重建');
+    fullRebuild = true;
     gen = Date.now().toString(36) + '-' + process.pid;
     shardRecords = [];
     existing = new Set();
@@ -261,6 +269,7 @@ async function build(args) {
             // 每 worker 限制线程数，避免 4×N 线程把 18 逻辑核打满后互相拖累
             NOVA_EMBED_THREADS: String(process.env.NOVA_BUILD_THREADS || 2),
             NOVA_BUILD_WORKER: '1',
+            NOVA_BUILD_FULL: fullRebuild ? '1' : '0',
           },
         }
       );

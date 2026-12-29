@@ -99,12 +99,19 @@ function expandLite(item) {
   };
 }
 
+// 分块 push：语料增大后单次展开可能触发 Maximum call stack size exceeded
+// （2026-12-22 第 114 批实测）。
+function pushChunks(out, list) {
+  const CHUNK = 500;
+  for (let i = 0; i < list.length; i += CHUNK) out.push(...list.slice(i, i + CHUNK));
+}
+
 function existingCorpus(mode, excludeFiles) {
   const excluded = new Set((excludeFiles || []).map((f) => path.resolve(f)));
   const entries = [];
   for (const file of ['chat.js', 'agent.js']) {
     delete require.cache[require.resolve(path.join(ROOT, 'data', file))];
-    entries.push(...require(path.join(ROOT, 'data', file)));
+    pushChunks(entries, require(path.join(ROOT, 'data', file)));
   }
   // data/chat/ 下已有的生成批次也要算进既有语料（排除正在被检查的文件本身）
   if (mode !== 'agent') {
@@ -120,7 +127,7 @@ function existingCorpus(mode, excludeFiles) {
       if (excluded.has(full)) continue;
       delete require.cache[require.resolve(full)];
       const list = require(full);
-      if (Array.isArray(list)) entries.push(...list);
+      if (Array.isArray(list)) pushChunks(entries, list);
     }
   }
   return entries.map(expandLite);
