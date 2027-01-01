@@ -45,7 +45,7 @@
 
 分四层，从快到慢：
 
-1. **字面倒排**：用户输入里直接出现某个 trigger（忽略空格、标点、大小写）时直接命中，不再跑模型。T1 起走 bigram 倒排候选 + 精排，不再全表扫描，实测 p95 ≤ 5ms。
+1. **字面倒排**：用户输入里直接出现某个 trigger（忽略空格、标点、大小写）时直接命中，不再跑模型。走 bigram 倒排候选 + 精排，实测 p95 ≤ 5ms。
 2. **中文二元组 Dice**：在倒排给出的候选集内做模糊匹配。
 3. **本地向量语义（ANN）**：词法最优分低于 `LITERAL_HIT=0.72` 时才启动，把输入编码成 768 维向量，经 IVF-PQ（`m=64/ksub=64`）混合候选池召回 top-k，再把余弦映射成分数与词法结果合并。只有真正的长尾问法才付这一次编码 + 检索。
 4. **加权随机**：分数接近的候选按 `weight × score³` 抽一条，避免每次都一模一样。
@@ -60,7 +60,7 @@
 | 语义兜底（端到端，chat） | 抽样 600 条 | 31.6 / 37.0 ms |
 | 语义兜底（端到端，agent） | 抽样 200 条 | 17.5 / 21.7 ms |
 
-冷启动（缓存命中）约 5.3s；稳态常驻 RSS 约 2.1GB（长跑进程连续多次 reload 后旧向量缓冲回收滞后、RSS 会单调膨胀，建议批量变更后重启，详见 `docs/scale2-batches.md` 第 6 节）。搜索探测量按 √N 自动推导（1,143,472 条时 `nlist≈756`、`probeRows≈14.5 万行`）；1.11M 时已对 baseline / probeRows×2÷2 / nprobe=64 / globalR=2048 五组参数复测，idRecall 与 decisionRecall 全部为 1.000，维持 auto 参数。
+冷启动（缓存命中）约 5.3s；稳态常驻 RSS 约 2.1GB（长跑进程连续多次 reload 后旧向量缓冲回收滞后、RSS 会单调膨胀，建议批量变更后重启，详见 `docs/scale2-batches.md` 第 6 节）。搜索探测量按 √N 自动推导（1,143,472 条时 `nlist≈756`、`probeRows≈14.5 万行`），复测 idRecall 与 decisionRecall 均为 1.000（详见 `docs/ann-benchmark.md`）。
 
 阈值在 `data/config.js`（两个 threshold 含义不同）：
 
@@ -72,7 +72,7 @@ matching: {
   semantic: {
     enabled: true,
     backend: 'ann',
-    threshold: 0.735,    // 余弦准入门槛（不是最终分数门槛；291k→338k 复校由 0.72 上调）
+    threshold: 0.735,    // 余弦准入门槛（不是最终分数门槛）
     ceiling: 0.76,       // 余弦达到这个值即满分语义命中
     floor: 0.62,         // 语义命中映射后的最低分
     minChars: 2,         // 太短的输入不走向量
@@ -82,8 +82,8 @@ matching: {
 }
 ```
 
-- `semantic.threshold=0.735` 是 338,573 条规模复校值：291k 首校取 0.72（当时非字面正例最低余弦 chat 0.7569 / agent 0.9169，干净负例最高 chat 0.7187 / agent 0.7092）；338k 时垃圾最近邻余弦升到 0.7239 越过 0.72 造成 3 条误触发，故上调 0.735（正例侧余量 0.0105、拒绝侧余量 0.0111）。
-- 想更严格就调高 `semantic.threshold`；想更宽松就调低（放宽会明显增加垃圾提问误触发的概率）。改完重启生效。
+- `semantic.threshold=0.735`：当前语料下正例侧余量 0.0105、拒绝侧余量 0.0111。
+- 想更严格就调高 `semantic.threshold`；想更宽松就调低（放宽会明显增加垃圾提问误触发的概率）。改完重启生效，改前用 `node scripts/threshold-scan.js` 复扫安全边际。
 - 朋友问得「怪」但意思对（「今天风大不大」→ 天气）能命中，问得完全不相关（「珠穆朗玛峰多高」）仍然走拒绝词。
 - 想完全关掉语义层，把 `enabled` 设为 `false`，降级成纯关键词 + 二元组匹配，其它功能不受影响；也可用 `backend: 'exact'` 回滚到全量精确比较。
 
@@ -107,7 +107,7 @@ Windows 也可以直接双击 `start.bat`。
 - Agent：`http://localhost:3000/agent`
 - 后台：`http://localhost:3000/admin`
 - 后台默认密码：`prank123`
-- 启动日志不再回显密码；同一来源连续 5 次登录失败会锁定 30 秒。
+- 启动日志不回显密码；同一来源连续 5 次登录失败会锁定 30 秒。
 - 页面入口 `/`、`/agent`、`/admin` 按来源 IP 限流（每分钟 120 次，超出返回 429）；`/health` 与 `/api/info` 不限流。
 - 后台密码只保留在当前页面内存中（用于 socket 断线重连后的静默重认证），不写入 `sessionStorage` / `localStorage`；刷新或关闭后台页面后需要重新输入。
 
@@ -187,7 +187,7 @@ Fake-AI-Prank/
     semantic.js    语义索引总控：manifest/分片/ANN 加载、增量重建
     ann-backend.js ANN 后端选择/参数推导/文件读写/混合检索
     ann-ivfpq.js   IVF-PQ 训练与 ADC 检索（纯 JS）
-    oplog.js       后台操作日志（data/operations.json）+ 撤销（P5）
+    oplog.js       后台操作日志（data/operations.json）+ 撤销
     store.js       分片持久化：原子写、索引对账、损坏隔离、LRU 缓存
     pacing.js      打字机节奏：起手停顿 / 标点停顿 / burst / 卡顿
   models/
@@ -296,7 +296,7 @@ module.exports = [
 node scripts/build-index.js --mode all --workers 5   # 支持断点续跑：杀进程后重跑会从 pending 临时文件继续
 ```
 
-当前 1,143,472 条规模下，单批新增约 47,221 条文本的增量构建实测约 6~7 分钟（以 embedding 为主，ANN 仅追加不重训码本），不存在「改一行数据全量重建数小时」的路径。完整命令与参数说明见 `scripts/build-index.js` 头部注释。
+当前 1,143,472 条规模下，单批新增约 47,221 条文本的增量构建实测约 6~7 分钟（以 embedding 为主，ANN 仅追加不重训码本）；改少量数据不会触发全量重建。完整命令与参数说明见 `scripts/build-index.js` 头部注释。
 
 ### Agent 剧本
 
@@ -353,13 +353,13 @@ embedding: {
   fallbackModelDir: 'models/bge-small-zh-v1.5',
 },
 matching: {
-  threshold: 0.62,   // 最终合并分门槛（T6 复校）
+  threshold: 0.62,   // 最终合并分门槛
   margin: 0.05,
   maxCandidates: 3,
   semantic: {
     enabled: true,
     backend: 'ann',   // ann=IVF-PQ 混合池；exact=全量精确（回滚）
-    threshold: 0.735, // 余弦准入门槛（T6 首校 0.72，338k 复校上调）
+    threshold: 0.735, // 余弦准入门槛
     ceiling: 0.76,
     floor: 0.62,
     minChars: 2,
@@ -443,7 +443,7 @@ data/
 
 - 分片是唯一数据源，索引只是后台列表用的缓存：索引丢失或写坏会自动扫描分片重建，启动时也会对账（补齐缺失、清理多余、校验分片能否解析），不会因为索引坏了起不来。
 - 单个分片损坏 → 原文件改名 `<id>.corrupt-<ISO>.json` 后跳过该会话，其他会话照常恢复。
-- 从 P1 升级：启动时若发现旧的 `data/sessions.json` 非空，会逐条迁入分片，然后把旧文件改名为 `data/sessions.migrated-<ISO>.json` 保留（不删除）。旧变量 `SESSIONS_FILE` 仍可用来指定迁移源。
+- 兼容旧数据：启动时若发现旧的 `data/sessions.json` 非空，会逐条迁入分片，再把旧文件改名为 `data/sessions.migrated-<ISO>.json` 保留（不删除）。旧变量 `SESSIONS_FILE` 可用来指定迁移源。
 - 生产/测试目录可用 `SESSIONS_DIR` 覆盖；内存缓存上限用 `NOVA_SESSION_CACHE_MAX` 覆盖（默认 100）。
 - 操作日志路径可用 `NOVA_OPLOG_FILE` 覆盖（默认 `data/operations.json`）；冒烟与门禁脚本一律使用临时路径，不会写进真实日志。
 
@@ -452,16 +452,16 @@ data/
 - 所有后台管理动作（登录、切模式、改设置、注入剧本、真人代答、清空会话、删除会话、重载剧本）会写入 `data/operations.json`（结构 `{version:1, savedAt, ops:[...]}`），上限 500 条，超出丢最旧（写一行 `[oplog] pruned N`）。文件损坏时备份为 `operations.corrupt-<ISO>.json` 并降级为空，不阻塞启动。
 - 日志只含元数据：不记录密码、不记录访客消息全文、不记录 assistant 完整答案；文本型 detail 截断到 40 字。
 - 可撤销的操作：`set_mode` / `settings` / `inject` / `reply`。reset / delete / login / reload 不可撤销；进程重启后 undo 一律不可用（快照不落盘，返回 `已过期` 类错误）。
-- 前端后台页新增「操作日志」面板（`#opsList`）：进入后台即拉取（`admin:ops:list`），收到 `admin:ops_changed` 重拉；[撤销] 按钮仅在 `undoable && !undone` 时显示。
+- 后台页有「操作日志」面板：进入后台即拉取，操作变更后自动刷新；[撤销] 按钮仅在 `undoable && !undone` 时显示。
 
 ## 已知限制
 
-- ~~会话存在内存里，没有数据库~~ **已解决**：会话按「每会话一个分片」落盘到 `data/sessions/<id>.json`，另有一份轻量索引 `data/sessions/index.json` 供后台列表使用；服务端重启后按需懒加载，不再启动即载入全部历史。写入是原子的（临时文件 + `rename`），每次只重写被修改的那个分片，200ms 防抖，进程退出前同步 flush；单个分片损坏只备份成 `<id>.corrupt-*.json` 并跳过该会话，不影响其他会话；索引损坏会按分片扫描重建，不阻塞启动。内存里默认最多保留 100 个会话对象，空闲会话超出上限会先写盘再卸载。上限 500 个会话、单会话 300 条消息。
+- 会话按「每会话一个分片」落盘到 `data/sessions/<id>.json`，另有一份轻量索引 `data/sessions/index.json` 供后台列表使用；服务端重启后按需懒加载，不再启动即载入全部历史。写入是原子的（临时文件 + `rename`），每次只重写被修改的那个分片，200ms 防抖，进程退出前同步 flush；单个分片损坏只备份成 `<id>.corrupt-*.json` 并跳过该会话，不影响其他会话；索引损坏会按分片扫描重建，不阻塞启动。内存里默认最多保留 100 个会话对象，空闲会话超出上限会先写盘再卸载。上限 500 个会话、单会话 300 条消息。
 - 没有数据库，没有多用户权限系统，默认密码请务必改掉。
 - 语义层是「句向量相似度」，不是真正的意图理解。问法特别绕、或者剧本本身没覆盖的话题，仍然会落到拒绝词——这通常说明该加剧本了，不是模型不行。
 - 向量模型只认它见过的东西：中文很稳，夹太多英文缩写或网络黑话会掉分。
 - 免安装分词器是自己实现的 BERT WordPiece，够用但没做全角/异体字归一化。
-- 首次启动/改动数据后会重建语义索引，缓存为 `.cache/semantic-index.v3`：`manifest.json` + int8 分片（当前 1,143,472 条共 153 片）+ 每模式一份 IVF-PQ ANN 二进制。manifest 命中且模型/`entrySetHash` 一致时直接加载（冷启动约 5.3s）；数据变化走增量构建，构建期间旧索引继续服务，完成后原子切换。删掉 `.cache/` 会触发全量重建（embedding 吞吐随 worker 数变化，8 个 embed worker 处理约 47,221 条新文本耗时 6~7 分钟，可据此估算）。旧版 `.cache/semantic-index.v2` 与扩容前的 v3 备份保留在临时目录作为回滚路径。
+- 首次启动/改动数据后会重建语义索引，缓存为 `.cache/semantic-index.v3`：`manifest.json` + int8 分片（当前 1,143,472 条共 153 片）+ 每模式一份 IVF-PQ ANN 二进制。manifest 命中且模型/`entrySetHash` 一致时直接加载（冷启动约 5.3s）；数据变化走增量构建，构建期间旧索引继续服务，完成后原子切换。删掉 `.cache/` 会触发全量重建（embedding 吞吐随 worker 数变化，8 个 embed worker 处理约 47,221 条新文本耗时 6~7 分钟，可据此估算）。
 - 局域网 HTTP 下浏览器可能不提供 `crypto.randomUUID`，此时改用 `crypto.getRandomValues` 生成同等强度的随机会话 ID（不退回 `Math.random`）。
 - 后台页面在窄屏（<900px）会隐藏右侧控制栏，回复框仍然可用。
 - 「token 速率」实际按字符数近似，不是真实 tokenizer。
@@ -475,7 +475,6 @@ data/
 
 ## 后续可以加
 
-- 向量检索已完成 IVF-PQ + 混合候选池落地并扩容到 1,143,472 条：`m=64/ksub=64`、`nlist/probeRows` 按 √N 自动推导、`globalR=1024/clusterC=32`、`topK=64`；终态复测 idRecall/decisionRecall 均为 1.000，端到端语义 p95 chat 37.0ms / agent 21.7ms（见 `docs/scale-million-final-report.md` 与 `docs/scale2-batches.md`）。
 - 语音输入、更逼真的打字节奏（TTS 已有朗读按钮）。
 
 ## 语义模型与切换
@@ -485,7 +484,7 @@ data/
 - 切换模型：修改 `data/config.js` 的 `embedding.modelDir`，或启动时设置环境变量 `NOVA_EMBED_MODEL_DIR`（优先级更高）。模型或 `entrySetHash` 变化会触发重建/增量构建。
 - 回退：`embedding.fallbackModelDir` 默认指向 `models/bge-small-zh-v1.5`；主模型缺失/加载失败时自动尝试回退，仍失败则降级为纯关键词+二元组匹配（服务不崩）。
 - 检索后端：`backend: 'ann'`（默认，IVF-PQ 混合候选池）或 `backend: 'exact'`（全量精确，回滚/对照用），也可用 `NOVA_SEMANTIC_BACKEND` 覆盖。
-- 阈值校准：291k 首校（T6）取 `semantic.threshold=0.72`；338,573 条（第 101 批入库后）复扫发现垃圾最近邻余弦升到 0.7239 越过门槛造成 3 条误触发，遂上调为 **0.735**（正例侧留 0.0105、拒绝侧留 0.0111），此后 M2/M3 复扫保持；`matching.threshold=0.62`、`ceiling=0.76`、`floor=0.62`。命中 254/254 + 80/80，误触发 0。详见 `docs/scale-million-final-report.md`。
+- 阈值：`semantic.threshold=0.735`（正例侧余量 0.0105、拒绝侧余量 0.0111），`matching.threshold=0.62`、`ceiling=0.76`、`floor=0.62`；tune 用例命中 254/254 + 80/80，误触发 0。阈值由来与历史校准记录见 `docs/scale-million-final-report.md`。
 
 ## 许可证
 
