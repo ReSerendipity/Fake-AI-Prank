@@ -50,16 +50,27 @@
     return html;
   }
 
+  function randomHex(bytes) {
+    const buffer = new Uint8Array(bytes);
+    window.crypto.getRandomValues(buffer);
+    let out = '';
+    for (let i = 0; i < buffer.length; i += 1) {
+      out += (buffer[i] < 16 ? '0' : '') + buffer[i].toString(16);
+    }
+    return out;
+  }
+
   function uuid() {
-    if (window.crypto && typeof window.crypto.randomUUID === 'function') {
+    const crypto = window.crypto;
+    if (crypto && typeof crypto.randomUUID === 'function') {
       try {
-        return window.crypto.randomUUID();
+        return crypto.randomUUID();
       } catch (err) {
         /* 非安全上下文可能不可用 */
       }
     }
-    const random = Math.random().toString(36).slice(2, 10);
-    return 'sess-' + Date.now().toString(36) + random;
+    /* 局域网 http 属于非安全上下文，没有 randomUUID；退回同样是 CSPRNG 的 getRandomValues */
+    return 'sess-' + Date.now().toString(36) + randomHex(8);
   }
 
   function timeAgo(timestamp) {

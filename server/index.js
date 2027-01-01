@@ -4,6 +4,7 @@ const http = require('http');
 const os = require('os');
 const path = require('path');
 const express = require('express');
+const { rateLimit } = require('express-rate-limit');
 const { Server } = require('socket.io');
 const engine = require('./engine');
 const pacing = require('./pacing');
@@ -39,19 +40,29 @@ app.get('/health', (req, res) => {
   res.json({ ok: true, uptime: process.uptime(), matcher: engine.getMatcherInfo() });
 });
 
-app.use(express.static(PUBLIC_DIR));
+// 页面入口限流：/、/agent、/admin 都会经 res.sendFile 读盘，按来源 IP 限制请求频率
+// （CodeQL js/missing-rate-limiting；/health 与 /api/info 不受影响）。
+const pageLimiter = rateLimit({
+  windowMs: 60 * 1000,
+  limit: 120,
+  standardHeaders: 'draft-8',
+  legacyHeaders: false,
+  message: { ok: false, error: '请求过于频繁，请稍后再试' },
+});
 
-app.get('/', (req, res) => {
+app.get('/', pageLimiter, (req, res) => {
   res.sendFile(path.join(PUBLIC_DIR, 'index.html'));
 });
 
-app.get('/agent', (req, res) => {
+app.get('/agent', pageLimiter, (req, res) => {
   res.sendFile(path.join(PUBLIC_DIR, 'agent.html'));
 });
 
-app.get('/admin', (req, res) => {
+app.get('/admin', pageLimiter, (req, res) => {
   res.sendFile(path.join(PUBLIC_DIR, 'admin.html'));
 });
+
+app.use(express.static(PUBLIC_DIR));
 
 const server = http.createServer(app);
 const io = new Server(server, {

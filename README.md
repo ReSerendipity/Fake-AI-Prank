@@ -86,6 +86,8 @@ Windows 也可以直接双击 `start.bat`。
 - 后台：`http://localhost:3000/admin`
 - 后台默认密码：`prank123`
 - 启动日志不再回显密码；同一来源连续 5 次登录失败会锁定 30 秒。
+- 页面入口 `/`、`/agent`、`/admin` 按来源 IP 限流（每分钟 120 次，超出返回 429）；`/health` 与 `/api/info` 不限流。
+- 后台密码只保留在当前页面内存中（用于 socket 断线重连后的静默重认证），不写入 `sessionStorage` / `localStorage`；刷新或关闭后台页面后需要重新输入。
 
 终端里会打印局域网地址，例如：
 
@@ -438,7 +440,7 @@ data/
 - 向量模型只认它见过的东西：中文很稳，夹太多英文缩写或网络黑话会掉分。
 - 免安装分词器是自己实现的 BERT WordPiece，够用但没做全角/异体字归一化。
 - 首次启动/改动数据后会重建语义索引，缓存为 `.cache/semantic-index.v3`：`manifest.json` + int8 分片（当前 1,143,472 条共 153 片）+ 每模式一份 IVF-PQ ANN 二进制。manifest 命中且模型/`entrySetHash` 一致时直接加载（冷启动约 5.3s）；数据变化走增量构建，构建期间旧索引继续服务，完成后原子切换。删掉 `.cache/` 会触发全量重建（embedding 吞吐随 worker 数变化，8 个 embed worker 处理约 47,221 条新文本耗时 6~7 分钟，可据此估算）。旧版 `.cache/semantic-index.v2` 与扩容前的 v3 备份保留在临时目录作为回滚路径。
-- 局域网 HTTP 下浏览器可能不提供 `crypto.randomUUID`，代码里有降级方案。
+- 局域网 HTTP 下浏览器可能不提供 `crypto.randomUUID`，此时改用 `crypto.getRandomValues` 生成同等强度的随机会话 ID（不退回 `Math.random`）。
 - 后台页面在窄屏（<900px）会隐藏右侧控制栏，回复框仍然可用。
 - 「token 速率」实际按字符数近似，不是真实 tokenizer。
 - 公开到公网前请自己做鉴权、HTTPS 和访问控制；这个项目只适合局域网玩笑。

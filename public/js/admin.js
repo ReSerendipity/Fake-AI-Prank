@@ -18,6 +18,9 @@
     ops: [],
   };
 
+  // 后台密码只保留在当前页面内存里，用于 socket 重连后的静默重认证；不写入 sessionStorage/localStorage。
+  let adminPassword = '';
+
   const loginEl = document.getElementById('login');
   const adminEl = document.getElementById('admin');
   const loginForm = document.getElementById('loginForm');
@@ -96,7 +99,7 @@
   function auth(password, silent) {
     socket.emit('admin:auth', { password: password }, function (result) {
       if (!result || !result.ok) {
-        sessionStorage.removeItem('nova.admin.password');
+        adminPassword = '';
         loginError.textContent = (result && result.error) || '密码错误';
         loginEl.hidden = false;
         adminEl.hidden = true;
@@ -105,7 +108,8 @@
         return;
       }
 
-      sessionStorage.setItem('nova.admin.password', password);
+      adminPassword = password;
+      passwordEl.value = '';
       loginError.textContent = '';
       loginEl.hidden = true;
       adminEl.hidden = false;
@@ -555,8 +559,7 @@
     setConnection(true);
     state.replying = false;
     updateReplyButton();
-    const saved = sessionStorage.getItem('nova.admin.password');
-    if (saved) auth(saved, true);
+    if (adminPassword) auth(adminPassword, true);
   });
 
   socket.on('disconnect', function () {
@@ -1057,6 +1060,13 @@
   });
 
   sendReplyBtn.addEventListener('click', sendReply);
+
+  // 清理旧版本可能残留在 sessionStorage 里的明文密码
+  try {
+    sessionStorage.removeItem('nova.admin.password');
+  } catch (err) {
+    /* ignore */
+  }
 
   updateLinks();
   updateReplyButton();
