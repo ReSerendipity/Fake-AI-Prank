@@ -1,6 +1,6 @@
 # T2 数据批次与自检记录
 
-> 生成时间：2026-12-20。仓库：`C:\Users\HONOR\repo\fake-ai-prank`。
+> 生成时间：2026-12-20。仓库：`Fake-AI-Prank`。
 > 流程：`scripts/gen-batch.js`（暂存目录）→ `scripts/data-batch-check.js` → 通过后入库 `data/chat/gen-<主题>-<序号>.js`。
 
 ## 1. 工具与口径

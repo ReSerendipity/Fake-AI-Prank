@@ -1,12 +1,34 @@
 # Nova · 假 AI 整蛊工具
 
+[![CI](https://github.com/ReSerendipity/Fake-AI-Prank/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/ReSerendipity/Fake-AI-Prank/actions/workflows/ci.yml)
+[![License: Apache-2.0](https://img.shields.io/badge/License-Apache%202.0-blue.svg)](LICENSE)
+
 一个跑在局域网里的「假 AI」聊天工具，用来整蛊朋友。所有回答、思维链、工具调用和代码都是预写的；速度可以伪装成真实模型的流式输出。
 
 唯一的真实模型是本地跑的一个 98MB 中文句向量模型（`bge-base-zh-v1.5`，768 维，int8 量化），它不生成任何文字，只负责判断「朋友这句话最像哪条剧本」。模型在你自己电脑上离线运行，断网也能用。
 
-当前语料去重后共 **1,143,472 条索引文本**（chat 151,320 个剧本 / 1,029,892 条文本，agent 16,182 个剧本 / 113,625 条文本），单次语义兜底端到端 p95 chat 37.0ms / agent 21.7ms，冷启动约 5.3s。
+截至 2027-01-01，语料去重后共 **1,143,472 条索引文本**（chat 151,320 个剧本 / 1,029,892 条文本，agent 16,182 个剧本 / 113,625 条文本），单次语义兜底端到端 p95 chat 37.0ms / agent 21.7ms，冷启动约 5.3s。
 
 > 只用于朋友之间、双方知情同意的玩笑。不要用来冒充真人实施诈骗、诱导转账或获取敏感信息。
+
+> 治理规范：[ReSerendipity/.github/governance](https://github.com/ReSerendipity/.github/tree/main/governance)
+> 公开契约：[docs/agent-contract.md](docs/agent-contract.md)
+
+## 界面实拍
+
+以下截图均来自 2027-01-01 的真实本地运行：`node server/index.js` 监听 `http://localhost:3000`，本地向量模型 `bge-base-zh-v1.5` 已加载，浏览器为 Edge 无头模式（默认浅色主题）。
+
+**聊天首屏**：欢迎语、四个建议问题与输入框。
+
+![聊天首屏：Nova 欢迎语「有什么可以帮你的？」与四个建议问题](docs/assets/readme-chat-empty-20270101.png)
+
+**固定聊天剧本**：提问「你是谁？」后，先折叠显示「已深度思考」，再给出预写回答。
+
+![聊天页：提问「你是谁？」后收到 Nova 的回答，上方为折叠的「已深度思考」](docs/assets/readme-chat-20270101.png)
+
+**假 AI 编程 Agent**：输入「写一个待办应用」后，依次显示思考耗时、Read / Write / Bash 工具调用与 `src/App.tsx` 代码卡片。
+
+![Agent 页：写一个待办应用的思考耗时、工具调用列表与代码卡片](docs/assets/readme-agent-trace-20270101.png)
 
 ## 四个模式
 
@@ -70,7 +92,7 @@ matching: {
 要求 Node.js 18+。
 
 ```bash
-cd fake-ai-prank
+cd Fake-AI-Prank
 npm install
 npm start
 ```
@@ -156,7 +178,7 @@ fallback: {
 ## 目录结构
 
 ```
-fake-ai-prank/
+Fake-AI-Prank/
   server/
     index.js       Express + Socket.IO，会话、流式输出、后台事件
     engine.js      匹配调度 + 合并决策 + 加权随机 + 加载剧本
@@ -468,3 +490,18 @@ data/
 ## 许可证
 
 本项目采用 [Apache License 2.0](LICENSE)（Copyright 2026 ReSerendipity）开源。
+
+## 更多文档
+
+- [docs/data-batches.md](docs/data-batches.md)：T2 数据批次与自检记录
+- [docs/perf-baseline.md](docs/perf-baseline.md)：T0 性能基线与复现口径
+- [docs/ann-benchmark.md](docs/ann-benchmark.md)：T3 ANN 选型实验报告
+- [docs/scale-million.md](docs/scale-million.md)：百万级语料扩展任务书
+- [docs/scale-to-1m-plan.md](docs/scale-to-1m-plan.md)：百万级扩容计划书
+- [docs/scale2-batches.md](docs/scale2-batches.md)：scale2 扩容批次台账
+- [docs/scale-million-final-report.md](docs/scale-million-final-report.md)：规模化最终量化报告
+- [docs/agent-contract.md](docs/agent-contract.md)：公开 Agent 契约（v2，与治理模板逐字节一致）
+
+## English
+
+**Nova (Fake-AI-Prank)** is a LAN-only "fake AI" chat prank tool: every reply, chain-of-thought text, tool call and code snippet is pre-written and streamed at a configurable typing speed. It has four modes — a human operator replying from the admin console, a fixed scripted chat responder, a fake coding-agent page (`/agent`) and a fixed refusal fallback. The only real model is a local 98 MB Chinese sentence-embedding model (`bge-base-zh-v1.5`, 768-dim, int8 ONNX) that never generates text; it only picks the closest scripted scenario from 1,143,472 indexed texts, fully offline. Run it with Node.js 18+: `npm install && npm start`, then open `http://localhost:3000/` (chat), `/agent` or `/admin` (default admin password `prank123`). It is meant only for consensual jokes among friends; licensed under Apache-2.0.

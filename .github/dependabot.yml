@@ -30,56 +30,17 @@ updates:
         update-types: [minor, patch]
         patterns: ["*"]
 
-  # ── 以下生态按实际 manifest 启用，不需要的整段删除 ──
-  #
-  # - package-ecosystem: pip
-  #   directory: "/"
-  #   schedule:
-  #     interval: monthly
-  #   cooldown:
-  #     default-days: 7
-  #     semver-major-days: 30
-  #     semver-minor-days: 7
-  #     semver-patch-days: 3
-  #   open-pull-requests-limit: 5
-  #   labels: [dependencies]
-  #   groups:
-  #     minority:        # 按依赖族拆分，避免 blanket 分组把互有强约束的包卷进同一次升级
-  #       applies-to: version-updates
-  #       update-types: [minor, patch]
-  #       patterns: ["*"]
-  #   ignore:
-  #     - dependency-name: "pydantic-core"   # 与 pydantic 成对，见文件头
-  #     - dependency-name: "pydantic"
-  #
-  # - package-ecosystem: npm
-  #   directory: "/"
-  #   schedule:
-  #     interval: monthly
-  #   cooldown:
-  #     default-days: 7
-  #   open-pull-requests-limit: 5
-  #   labels: [dependencies]
-  #   groups:
-  #     minor-and-patch:
-  #       applies-to: version-updates
-  #       update-types: [minor, patch]
-  #       patterns: ["*"]
-  #
-  # - package-ecosystem: cargo
-  #   directory: "/src-tauri"
-  #   schedule:
-  #     interval: monthly
-  #   open-pull-requests-limit: 5
-  #   ignore:
-  #     - dependency-name: "*"
-  #       update-types: ["version-update:semver-major"]
-  #
-  # - package-ecosystem: gradle
-  #   directory: "/"
-  #   schedule:
-  #     interval: monthly
-  #   open-pull-requests-limit: 5
-  #   ignore:
-  #     - dependency-name: "*"
-  #       update-types: ["version-update:semver-major"]
+  # ── npm（package.json / package-lock.json，按实际 manifest 启用；其余生态不需要，已整段删除）──
+  - package-ecosystem: npm
+    directory: "/"
+    schedule:
+      interval: monthly
+    cooldown:
+      default-days: 7
+    open-pull-requests-limit: 5
+    labels: [dependencies]
+    groups:
+      minor-and-patch:
+        applies-to: version-updates
+        update-types: [minor, patch]
+        patterns: ["*"]

@@ -1,7 +1,7 @@
 # Nova 规模化最终量化报告（scale-million）
 
 - 日期：2026-12-22
-- 项目：`C:\Users\HONOR\repo\fake-ai-prank`（Nova 假 AI 整蛊）
+- 项目：`Fake-AI-Prank`（Nova 假 AI 整蛊）
 - 运行环境：Windows 11 / Node.js v24.18.0 / 18 逻辑核 / RTX 5070 Laptop（12GB 显存，本任务只用 CPU）
 - 嵌入模型：`bge-base-zh-v1.5` int8 ONNX（768 维，约 98MB），`onnxruntime-node`
 - 测量负载说明：所有数字均来自本机同一套常驻代码；测量时无本项目其它构建任务并行，但系统上有常驻 Doubao / CapCut（未关闭），此前会话中偶有 demo2 的 vitest 进程。延迟均为同一 Node 进程内预热后连续取样，不是隔离空载环境。
@@ -176,7 +176,7 @@ node scripts/build-index.js --mode all --workers 5   # 杀进程后重跑会从 
 ## 7. 复现命令
 
 ```powershell
-cd C:\Users\HONOR\repo\fake-ai-prank
+cd Fake-AI-Prank
 node scripts/data-check.js --report
 node scripts/tune.js
 node scripts/threshold-scan.js
@@ -195,7 +195,7 @@ node scripts/build-index.js --mode all --workers 5
 
 - 已更新：`README.md`（规模/架构/缓存 v3/增量流程/性能预算/阈值口径）、`data/config.js` 注释。
 - 本报告：`docs/scale-million-final-report.md`。
-- 代码仓库：`https://github.com/ReSerendipity/fake-ai-prank`（公开，Apache-2.0，分支 `main`）。
+- 代码仓库：`https://github.com/ReSerendipity/Fake-AI-Prank`（公开，Apache-2.0，分支 `main`）。
 - 已删除：`%TEMP%` 下本项目 nova-* / rooms-check-* / persist-smoke-* 临时脚本、日志与测试目录，共 311 个目标中成功删除 309 个；`scripts/_tmp_*.js` 已删除（保留 `scripts/ann-lab/`，`docs/ann-benchmark.md` 引用其做复现）。
 - 清理例外：`%TEMP%\nova-neg-detail.log` 与 `%TEMP%\nova-neg-detail.err.log` 被第 6.9 条的残留 node 进程占用，系统拒绝删除；未用其他方式强删，需重启后清理。
 - 已清理 `.cache/semantic-index.v3` 孤儿文件：旧 gen `shard-mxx34xh6-12532-000000/000001.*`、旧 ANN `ann-{chat,agent}-482d70ad2d79.bin`；保留 v2 与当前 gen 的 12 组分片 + 2 份 ANN + manifest。

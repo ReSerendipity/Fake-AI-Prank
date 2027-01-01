@@ -1,6 +1,6 @@
 # Nova 百万级扩容计划书（新对话提示词）
 
-> 用途：把本文件全文作为新会话的首条提示词。仓库：`C:\Users\HONOR\repo\fake-ai-prank`（公开仓库 https://github.com/ReSerendipity/fake-ai-prank ，Apache-2.0）。
+> 用途：把本文件全文作为新会话的首条提示词。仓库：`Fake-AI-Prank`（公开仓库 https://github.com/ReSerendipity/Fake-AI-Prank ，Apache-2.0）。
 > 目标：在**不破坏匹配决策语义与既有门禁**的前提下，把语义索引从当前 **291,353 条**扩到 **≥1,000,000 条索引文本**，并完成 1M 规模下的延迟/召回/冷启动复测。
 
 ---
