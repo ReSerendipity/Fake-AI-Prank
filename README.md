@@ -16,19 +16,19 @@
 
 ## 界面实拍
 
-以下截图均来自 2027-01-01 的真实本地运行：`node server/index.js` 监听 `http://localhost:3000`，本地向量模型 `bge-base-zh-v1.5` 已加载，浏览器为 Edge 无头模式（默认浅色主题）。
+以下截图均来自 2027-01-02 的真实本地运行：`node server/index.js` 监听 `http://localhost:3000`，本地向量模型 `bge-base-zh-v1.5` 已加载，浏览器为 Edge 无头模式（默认浅色主题）。
 
 **聊天首屏**：欢迎语、四个建议问题与输入框。
 
-![聊天首屏：Nova 欢迎语「有什么可以帮你的？」与四个建议问题](docs/assets/readme-chat-empty-20270101.png)
+![聊天首屏：Nova 欢迎语「有什么可以帮你的？」与四个建议问题](docs/assets/readme-chat-empty-20270102.png)
 
-**固定聊天剧本**：提问「你是谁？」后，先折叠显示「已深度思考」，再给出预写回答。
+**固定聊天剧本**：连续提问「你是谁？」与「讲个笑话」，每条回复先折叠显示「已深度思考」，再给出预写回答。
 
-![聊天页：提问「你是谁？」后收到 Nova 的回答，上方为折叠的「已深度思考」](docs/assets/readme-chat-20270101.png)
+![聊天页：提问「你是谁？」和「讲个笑话」后的两条回复，各带折叠的「已深度思考」](docs/assets/readme-chat-20270102.png)
 
 **假 AI 编程 Agent**：输入「写一个待办应用」后，依次显示思考耗时、Read / Write / Bash 工具调用与 `src/App.tsx` 代码卡片。
 
-![Agent 页：写一个待办应用的思考耗时、工具调用列表与代码卡片](docs/assets/readme-agent-trace-20270101.png)
+![Agent 页：写一个待办应用的思考耗时、工具调用列表与代码卡片](docs/assets/readme-agent-trace-20270102.png)
 
 ## 四个模式
 
